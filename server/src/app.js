@@ -1,0 +1,26 @@
+import express from 'express';
+import cors from 'cors';
+import { rateLimit } from 'express-rate-limit';
+import authRoutes from './routes/auth.js';
+import noticeRoutes from './routes/notices.js';
+import reminderRoutes from './routes/reminders.js';
+import dashboardRoutes from './routes/dashboard.js';
+import aiRoutes from './routes/ai.js';
+import { requireAuth } from './middleware/auth.js';
+import { errorHandler, notFound } from './middleware/errors.js';
+
+const app = express();
+const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map(origin => origin.trim());
+app.disable('x-powered-by');
+app.use(cors({ origin: (origin, callback) => !origin || allowedOrigins.includes(origin) ? callback(null, true) : callback(new Error('Origin is not allowed by CORS.')), credentials: false }));
+app.use(express.json({ limit: '1mb' }));
+app.use('/api', rateLimit({ windowMs: 15 * 60 * 1000, limit: 250, standardHeaders: 'draft-8', legacyHeaders: false }));
+app.get('/api/health', (req, res) => res.json({ success: true, status: 'ok' }));
+app.use('/api/auth', authRoutes);
+app.use('/api/notices', requireAuth, noticeRoutes);
+app.use('/api/reminders', requireAuth, reminderRoutes);
+app.use('/api/dashboard', requireAuth, dashboardRoutes);
+app.use('/api/ai', requireAuth, rateLimit({ windowMs: 60 * 1000, limit: 12, standardHeaders: 'draft-8', legacyHeaders: false }), aiRoutes);
+app.use(notFound);
+app.use(errorHandler);
+export default app;
